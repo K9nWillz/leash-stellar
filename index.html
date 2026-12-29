@@ -1,128 +1,114 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Leash — your agent can spend. you hold the leash.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,300..700&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#070807;--panel:#0c0e0b;--line:#23261f;--text:#f2f3ec;--muted:#9aa08f;--lime:#c8f542;--gold:#e8c15a;--red:#ff7a6b}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Plus Jakarta Sans",system-ui,sans-serif;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0;background:radial-gradient(1000px 520px at 85% -10%,rgba(200,245,66,.13),transparent 60%),radial-gradient(700px 420px at -10% 30%,rgba(232,193,90,.07),transparent 60%);pointer-events:none}
-body::after{content:"";position:fixed;inset:0;opacity:.05;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
-.wrap{max-width:1180px;margin:0 auto;padding:0 22px 70px;position:relative;z-index:1}
-header{display:flex;justify-content:space-between;align-items:center;padding:22px 0;border-bottom:1px solid var(--line)}
-.logo{font-weight:800;letter-spacing:.22em;font-size:15px}.logo span{color:var(--lime)}
-.mono{font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.pill{border:1px solid var(--line);border-radius:999px;padding:7px 13px}
-.hero{padding:72px 0 54px;position:relative}
-.orbit{position:absolute;right:-130px;top:6px;width:480px;height:480px;opacity:.55;animation:spin 46s linear infinite;pointer-events:none}
-@keyframes spin{to{transform:rotate(360deg)}}
-.kicker{color:var(--lime)}
-h1{font-size:clamp(52px,9vw,118px);line-height:.94;letter-spacing:-.03em;margin:20px 0 24px;font-weight:800;max-width:980px}
-h1 .serif{font-family:"Fraunces",serif;font-style:italic;font-weight:400;color:var(--lime);letter-spacing:-.01em}
-.sub{color:var(--muted);font-size:19px;line-height:1.65;max-width:660px}
-.ticker{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:13px 0;overflow:hidden;white-space:nowrap}
-.ticker div{display:inline-block;animation:tick 26s linear infinite;font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
-.ticker b{color:var(--lime);font-weight:500}
-@keyframes tick{to{transform:translateX(-50%)}}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);margin-top:44px;background:rgba(12,14,11,.72);backdrop-filter:blur(8px)}
-@media(max-width:840px){.grid{grid-template-columns:1fr}.orbit{display:none}}
-.card{padding:30px}
-.card+.card{border-left:1px solid var(--line)}
-@media(max-width:840px){.card+.card{border-left:0;border-top:1px solid var(--line)}}
-.num{font-family:"Fraunces",serif;font-style:italic;color:var(--lime);font-size:22px}
-.card h2,.section h2{font-size:26px;letter-spacing:-.02em;margin:8px 0}
-.card p,.section p{color:var(--muted);line-height:1.6}
-button{background:var(--lime);color:#0b0e05;border:0;border-radius:999px;padding:13px 22px;font-weight:800;cursor:pointer;font-family:inherit;transition:transform .15s,box-shadow .15s}
-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 28px rgba(200,245,66,.25)}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
-button.danger{background:transparent;color:var(--red);border:1px solid #4a2a24}
+*{box-sizing:border-box}body{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#17181c;background:linear-gradient(135deg,#fdf3c9 0%,#e6f0ff 34%,#f6e3ff 62%,#ffe3d3 100%);min-height:100vh;padding:22px}
+.shell{max-width:1180px;margin:0 auto;background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.46));border:1px solid rgba(255,255,255,.85);border-radius:38px;padding:26px clamp(18px,4vw,44px) 40px;box-shadow:0 30px 80px rgba(90,80,140,.18);backdrop-filter:blur(14px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.02em}.logo i{color:#7c5cff;font-style:normal}
+nav{display:flex;gap:6px;background:rgba(255,255,255,.75);border-radius:999px;padding:5px}
+nav span{padding:8px 18px;border-radius:999px;font-weight:600;font-size:14px;color:#555}
+nav span.on{background:#17181c;color:#fff}
+.mono{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.hero{text-align:center;padding:48px 0 8px;position:relative}
+.datepill{display:inline-block;background:rgba(255,255,255,.8);border-radius:999px;padding:8px 18px;color:#555}
+h1{font-size:clamp(46px,8vw,92px);line-height:.98;letter-spacing:-.035em;margin:24px auto 16px;max-width:900px}
+h1 .serif{font-family:"Fraunces",serif;font-style:italic;font-weight:450;background:linear-gradient(90deg,#7c5cff,#ff7ab6,#ff9a5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#5b5e6b;font-size:18px;line-height:1.65;max-width:680px;margin:0 auto}
+.agents{display:flex;justify-content:center;gap:clamp(8px,3vw,34px);margin:40px 0 6px;flex-wrap:wrap}
+.agent{text-align:center;width:132px}
+.blob{height:118px;border-radius:36px;display:grid;place-items:center;font-size:52px;box-shadow:inset 0 -18px 30px rgba(0,0,0,.14),0 16px 30px rgba(90,80,140,.16);transition:transform .25s}
+.agent:hover .blob{transform:translateY(-6px) rotate(-2deg)}
+.agent b{display:block;margin-top:12px}.agent span{color:#777;font-size:13px}
+.b1{background:linear-gradient(160deg,#ffe066,#ffb84d)}.b2{background:linear-gradient(160deg,#ffb3d9,#ff7ab6)}.b3{background:linear-gradient(160deg,#cdbcf5,#9a7bff)}.b4{background:linear-gradient(160deg,#b8e6c3,#6fce8b)}.b5{background:linear-gradient(160deg,#ffc49b,#ff8a5c)}.b6{background:linear-gradient(160deg,#a8d8ff,#6aa8ff)}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-top:34px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.9);border-radius:28px;padding:24px;box-shadow:0 14px 34px rgba(90,80,140,.1)}
+.card h2{margin:4px 0 8px;letter-spacing:-.02em}.card p{color:#666a78;line-height:1.55}
+.tile{border-radius:24px;padding:20px;color:#fff;min-height:128px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:inset 0 -26px 40px rgba(0,0,0,.28)}
+.t-purple{background:linear-gradient(150deg,#8b6ff0,#4b2e9e)}.t-pink{background:linear-gradient(150deg,#ff9ecb,#c94f8e)}.t-blue{background:linear-gradient(150deg,#6aa8ff,#2c4fa3)}.t-orange{background:linear-gradient(150deg,#ffb37a,#e0643c)}
+.tile .mono{color:rgba(255,255,255,.75)}
+.big{font-size:42px;font-weight:800;letter-spacing:-.03em}
+button{background:#17181c;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:pointer;font-family:inherit;transition:transform .15s,box-shadow .15s}
+button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 10px 24px rgba(23,24,28,.22)}
+button.lime{background:linear-gradient(90deg,#a6e22e,#c8f542);color:#16210a}
+button.ghost{background:rgba(255,255,255,.8);color:#17181c;border:1px solid #e3e0f2}
+button.danger{background:#fff0ec;color:#c2410c;border:1px solid #ffd4c4}
 button:disabled{opacity:.4;cursor:not-allowed}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.addr{font-family:"JetBrains Mono",monospace;font-size:12px;word-break:break-all;color:var(--muted)}
-.big{font-size:52px;font-weight:800;letter-spacing:-.03em;margin-top:10px}
-.big small{font-size:18px;color:var(--lime)}
-input[type=number]{background:#090b08;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:12px 18px;width:120px;font-size:17px;font-family:"JetBrains Mono",monospace}
-.meter{height:6px;background:#191c15;border-radius:999px;overflow:hidden;margin:18px 0 10px}
-.meter div{height:100%;background:linear-gradient(90deg,var(--lime),var(--gold));width:0%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
-.section{margin-top:54px}
-.service{display:grid;grid-template-columns:64px 1fr auto auto;gap:18px;align-items:center;padding:22px 6px;border-top:1px solid var(--line);transition:background .2s,padding-left .2s}
-.service:last-child{border-bottom:1px solid var(--line)}
-.service:hover{background:rgba(200,245,66,.04);padding-left:14px}
-@media(max-width:700px){.service{grid-template-columns:1fr auto}.service .idx{display:none}}
-.service b{font-size:19px;display:block;letter-spacing:-.01em}
-.service span{color:var(--muted);font-size:14.5px}
-.price{font-family:"Fraunces",serif;font-style:italic;font-size:26px;color:var(--lime);white-space:nowrap}
-#approval{display:none;margin-top:34px;border:1px solid #554716;background:linear-gradient(180deg,rgba(232,193,90,.1),rgba(12,14,11,.9));padding:30px;border-radius:4px}
-#log{list-style:none;padding:0;margin:18px 0 0}
-#log li{padding:16px 6px;border-top:1px solid var(--line);line-height:1.55;color:#d8dbcd}
-#log a{color:var(--lime)}
-.tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.14em;padding:4px 9px;border-radius:999px;margin-right:10px;vertical-align:2px}
-.auto{background:#22330d;color:var(--lime)}.held{background:#38300f;color:var(--gold)}.ok{background:#12291c;color:#7be2a8}.bad{background:#381a14;color:var(--red)}
-footer{margin-top:60px;border-top:1px solid var(--line);padding-top:24px;color:var(--muted);line-height:1.7;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-footer .serif{font-family:"Fraunces",serif;font-style:italic;color:var(--text);font-size:19px}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header>
-  <div class="logo">LEASH<span>.</span></div>
-  <div class="mono pill">Stellar testnet · agent payments · human approval</div>
-</header>
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.addr{font-family:"JetBrains Mono",monospace;font-size:11.5px;word-break:break-all;color:#888}
+input[type=number]{border:1px solid #e3e0f2;background:#fff;border-radius:999px;padding:12px 18px;width:118px;font-size:17px;font-family:"JetBrains Mono",monospace}
+.meter{height:10px;background:#eceaf6;border-radius:999px;overflow:hidden;margin:16px 0 8px}
+.meter div{height:100%;width:0%;border-radius:999px;background:repeating-linear-gradient(90deg,#7c5cff 0 14px,#b79cff 14px 18px);transition:width .6s}
+.section{margin-top:22px}
+.service{display:grid;grid-template-columns:54px 1fr auto auto;gap:16px;align-items:center;background:rgba(255,255,255,.82);border-radius:24px;padding:18px 20px;margin-top:12px;border:1px solid rgba(255,255,255,.9)}
+@media(max-width:720px){.service{grid-template-columns:1fr auto}.service .dot{display:none}}
+.dot{width:44px;height:44px;border-radius:16px;display:grid;place-items:center;color:#fff;font-size:20px}
+.service b{display:block;font-size:17px}.service span{color:#777;font-size:14px}
+.price{font-family:"Fraunces",serif;font-style:italic;font-size:25px;color:#6a4fe0;white-space:nowrap}
+#approval{display:none;margin-top:22px;border-radius:28px;padding:26px;color:#fff;background:linear-gradient(140deg,#3b2a6e,#7c3aed 55%,#c94f8e);box-shadow:0 20px 44px rgba(124,58,237,.3)}
+#approval p{color:rgba(255,255,255,.85);line-height:1.6}
+#log{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+#log li{background:rgba(255,255,255,.82);border-radius:20px;padding:15px 18px;line-height:1.5;color:#33364a}
+#log a{color:#6a4fe0;font-weight:700}
+.tag{display:inline-block;font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.12em;padding:5px 10px;border-radius:999px;margin-right:9px;color:#fff;vertical-align:2px}
+.auto{background:linear-gradient(90deg,#65a30d,#84cc16)}.held{background:linear-gradient(90deg,#d97706,#f59e0b)}.ok{background:linear-gradient(90deg,#2563eb,#06b6d4)}.bad{background:linear-gradient(90deg,#dc2626,#f97316)}
+footer{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;color:#777;margin-top:30px;line-height:1.65}
+footer .serif{font-family:"Fraunces",serif;font-style:italic;font-size:20px;color:#17181c}
+</style></head><body><div class="shell">
+<header><div class="logo">✳ leash<i>.</i></div>
+<nav><span class="on">Agent</span><span>Limit</span><span>Shop</span><span>Activity</span></nav>
+<div class="mono" style="color:#888">Stellar testnet</div></header>
 
 <section class="hero">
-  <svg class="orbit" viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="70" stroke="#2c331f"/><circle cx="200" cy="200" r="125" stroke="#23261f" stroke-dasharray="3 7"/><circle cx="200" cy="200" r="180" stroke="#1b1e16"/><circle cx="200" cy="200" r="7" fill="#c8f542"/><circle cx="325" cy="200" r="5" fill="#e8c15a"/><circle cx="200" cy="20" r="4" fill="#f2f3ec"/><circle cx="120" cy="262" r="3.5" fill="#c8f542"/></svg>
-  <div class="mono kicker">Stellar Hacks: Full Orbit — agent payments, with a human in control</div>
-  <h1>your agent can spend.<br/><span class="serif">you hold the leash.</span></h1>
-  <p class="sub">AI agents are about to pay for articles, APIs and data by themselves. Leash gives your agent a Stellar wallet with a hard spending limit. Under the limit, it pays instantly. Over the limit, it stops and asks you.</p>
-</section>
-
-<div class="ticker"><div>subscriptions are dead <b>✦</b> agents pay per use <b>✦</b> settled on stellar in seconds <b>✦</b> human holds the limit <b>✦</b> subscriptions are dead <b>✦</b> agents pay per use <b>✦</b> settled on stellar in seconds <b>✦</b> human holds the limit <b>✦</b>&nbsp;</div></div>
+<div class="datepill mono">Stellar Hacks: Full Orbit · agent payments</div>
+<h1>your agent can spend.<br/><span class="serif">you hold the leash.</span></h1>
+<p class="sub">AI agents are about to pay for articles, APIs and data by themselves. Leash gives your agent a Stellar wallet with a hard spending limit. Under the limit, it pays instantly. Over the limit, it stops and asks you.</p>
+<div class="agents">
+<div class="agent"><div class="blob b1">⭐</div><b>Researcher</b><span>buys articles</span></div>
+<div class="agent"><div class="blob b2">🌸</div><b>Shopper</b><span>orders supplies</span></div>
+<div class="agent"><div class="blob b3">🎧</div><b>Your agent</b><span>on the leash</span></div>
+<div class="agent"><div class="blob b4">🌱</div><b>Trader</b><span>buys data</span></div>
+<div class="agent"><div class="blob b5">🍊</div><b>Coder</b><span>buys API calls</span></div>
+<div class="agent"><div class="blob b6">🧊</div><b>Analyst</b><span>buys compute</span></div>
+</div></section>
 
 <div class="grid">
-  <section class="card">
-    <div class="num">01</div><h2>Agent wallet</h2>
-    <p>One click creates a Stellar testnet wallet for your agent and funds it with Friendbot. Keys never leave this browser.</p>
-    <div class="row"><button id="create">Create agent wallet</button><button id="pause" class="danger" disabled>Kill switch</button></div>
-    <p class="addr" id="address">No wallet yet.</p>
-    <div class="big" id="balance">— <small>XLM</small></div>
-  </section>
-  <section class="card">
-    <div class="num">02</div><h2>The leash</h2>
-    <p>How much may your agent spend without asking you?</p>
-    <div class="row"><input id="limit" type="number" min="0" step="1" value="5" /><b>XLM per session</b></div>
-    <div class="meter"><div id="meterFill"></div></div>
-    <p id="spentText" class="mono" style="text-transform:none;letter-spacing:0">Spent autonomously: 0 XLM</p>
-  </section>
+<section class="card"><div class="mono" style="color:#999">01 · Agent wallet</div><h2>One click. Funded.</h2>
+<div class="tile t-purple"><div class="mono">Balance</div><div class="big" id="balance">— XLM</div></div>
+<p class="addr" id="address">No wallet yet. Keys never leave this browser.</p>
+<div class="row"><button class="lime" id="create">Create agent wallet</button><button class="danger" id="pause" disabled>Kill switch</button></div></section>
+
+<section class="card"><div class="mono" style="color:#999">02 · The leash</div><h2>Spending limit</h2>
+<p>How much may your agent spend without asking you?</p>
+<div class="row"><input id="limit" type="number" min="0" step="1" value="5"/><b>XLM / session</b></div>
+<div class="meter"><div id="meterFill"></div></div>
+<p id="spentText">Spent autonomously: 0 XLM</p></section>
+
+<section class="card"><div class="mono" style="color:#999">Why Stellar</div><h2>Built for micropayments</h2>
+<div class="tile t-orange"><div class="mono">Settlement</div><div class="big">~5 sec</div><div>fraction-of-a-cent fees</div></div>
+<p>Per-article and per-API-call payments only work when fees are near zero. That is Stellar's whole thing.</p></section>
 </div>
 
-<section class="section">
-  <div class="num">03</div><h2>Your agent wants to buy something</h2>
-  <p>Simulate an agent purchase request. Small ones settle on Stellar in seconds. Big ones get held for your approval.</p>
-  <div class="service"><div class="idx mono">/01</div><div><b>Unlock a research article</b><span>pay-per-read, no subscription</span></div><div class="price">2 XLM</div><button data-buy="2" data-name="research article" disabled>Agent, buy it</button></div>
-  <div class="service"><div class="idx mono">/02</div><div><b>1,000 API calls</b><span>machine-to-machine micropayment</span></div><div class="price">4 XLM</div><button data-buy="4" data-name="1,000 API calls" disabled>Agent, buy it</button></div>
-  <div class="service"><div class="idx mono">/03</div><div><b>Premium market data feed</b><span>the expensive one — this should trip the leash</span></div><div class="price">25 XLM</div><button data-buy="25" data-name="premium data feed" disabled>Agent, buy it</button></div>
+<section class="section card" style="margin-top:18px"><div class="mono" style="color:#999">03 · Agent shopping</div><h2>Your agent wants to buy something</h2>
+<p>Small purchases settle automatically. Big ones get held for your approval.</p>
+<div class="service"><div class="dot t-pink">📰</div><div><b>Unlock a research article</b><span>pay-per-read, no subscription</span></div><div class="price">2 XLM</div><button data-buy="2" data-name="research article" disabled>Agent, buy it</button></div>
+<div class="service"><div class="dot t-blue">⚡</div><div><b>1,000 API calls</b><span>machine-to-machine micropayment</span></div><div class="price">4 XLM</div><button data-buy="4" data-name="1,000 API calls" disabled>Agent, buy it</button></div>
+<div class="service"><div class="dot t-purple">📈</div><div><b>Premium market data feed</b><span>the expensive one — this should trip the leash</span></div><div class="price">25 XLM</div><button data-buy="25" data-name="premium data feed" disabled>Agent, buy it</button></div>
 </section>
 
-<section id="approval">
-  <div class="mono" style="color:var(--gold)">Held by the leash</div>
-  <h2 style="font-size:28px;margin:10px 0">Your agent is asking permission.</h2>
-  <p id="approvalText" style="color:var(--muted);line-height:1.6"></p>
-  <div class="row"><button id="approve">Approve &amp; pay</button><button id="reject" class="ghost">Reject</button></div>
-</section>
+<section id="approval"><div class="mono">✋ Held by the leash</div>
+<h2 style="font-size:30px;margin:10px 0">Your agent is asking permission.</h2>
+<p id="approvalText"></p>
+<div class="row"><button class="lime" id="approve">Approve &amp; pay</button><button class="ghost" id="reject">Reject</button></div></section>
 
-<section class="section">
-  <div class="num">04</div><h2>Activity</h2>
-  <ul id="log"><li>No activity yet. Create the wallet, then let your agent shop.</li></ul>
-</section>
+<section class="section card"><div class="mono" style="color:#999">04 · Activity</div><h2>Every payment, verifiable</h2>
+<ul id="log"><li>No activity yet. Create the wallet, then let your agent shop.</li></ul></section>
 
-<footer>
-  <div><span class="serif">somebody has to hold the leash.</span><br/>Built by K9nWillz · Priven · for Stellar Hacks: Full Orbit</div>
-  <div class="mono">Testnet only — no real funds<br/>Every payment is a real Stellar tx</div>
-</footer>
+<footer><div><span class="serif">somebody has to hold the leash.</span><br/>Built by K9nWillz · Priven · Stellar Hacks: Full Orbit</div>
+<div class="mono">Testnet only — no real funds</div></footer>
 </div>
 <script type="module">
 import { Keypair, TransactionBuilder, Operation, Asset, Networks, BASE_FEE, Memo, Account } from "https://esm.sh/@stellar/stellar-sdk@17.5.0";
@@ -243,5 +229,4 @@ $("reject").onclick = () => {
 };
 refreshMeter();
 </script>
-</body>
-</html>
+</body></html>
