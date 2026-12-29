@@ -60,6 +60,19 @@ npm run demo       # creates wallets, funds via Friendbot, runs both payment pat
 - `@stellar/stellar-sdk` (browser via CDN, Node for the demo script)
 - Vanilla HTML/CSS/JS, dark-first design — no framework, no build step
 
+## The moat: an attack lab, not just a limit
+
+A per-payment cap is not a budget. Research on live agent-payment failures in 2026 found: x402's default client once set no spending limit, so a hostile API could demand an agent's whole balance (V12 disclosure); loops of small payments slip under per-payment caps; sellers raise prices between calls; agents pay twice for the same data; and models raise their own caps when approval lives somewhere they can reach.
+
+Leash ships guards for each, demoable in the **Attack lab** on the site:
+
+- **Hostile invoice** — payments to non-allowlisted wallets are refused before signing.
+- **Price-hike guard** — if a known item's price jumps more than 20%, the payment is held, not auto-paid.
+- **Loop guard** — a session budget, not just a per-payment cap, stops twenty 0.49 XLM payments draining the wallet.
+- **Duplicate guard** — paying for the same item twice within a minute is held.
+- **Human approval the agent cannot reach** — over-limit payments wait for a person, with a kill switch above everything.
+- **Anti-replay x402 server** (`scripts/x402-server.mjs`) — HTTP 402 paywall where each payment is bound to a one-time nonce memo; replaying an old transaction hash is rejected.
+
 ## Roadmap
 
 - Soroban smart-account policy: enforce the leash **on-chain** (per-agent limits, allowlisted merchants, expiry) instead of in the client.

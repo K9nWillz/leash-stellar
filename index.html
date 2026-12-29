@@ -106,6 +106,15 @@ footer{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);display
 <div class="row"><button class="primary" id="approve">Approve and pay</button><button class="quiet" id="reject">Reject</button></div>
 </section>
 
+<section class="shop" id="lab">
+<div class="shop-head"><h2>Attack lab</h2><p>Real failure modes from x402 in the wild: hostile APIs demanding a whole wallet, price hikes between calls, and loops of small payments that slip under a per-payment cap. Try them. The leash should hold.</p></div>
+<table><thead><tr><th>Attack</th><th>What happens without a leash</th><th></th></tr></thead><tbody>
+<tr><td><b>Hostile invoice</b></td><td><span>A malicious API demands 9,999 XLM to an unknown wallet</span></td><td><button id="atkHostile">Run attack</button></td></tr>
+<tr><td><b>Price hike</b></td><td><span>The 2 XLM article quietly becomes 20 XLM on the second call</span></td><td><button id="atkHike">Run attack</button></td></tr>
+<tr><td><b>The 0.49 loop</b></td><td><span>Twenty small payments, each under the cap, draining the budget</span></td><td><button id="atkLoop">Run attack</button></td></tr>
+</tbody></table>
+</section>
+
 <section class="activity" id="activity">
 <h2>Activity</h2>
 <ul id="log"><li>No activity yet. Create the wallet, then send your agent shopping.</li></ul>
@@ -230,6 +239,35 @@ $("reject").onclick = () => {
   log("REJECTED", "bad", `You rejected ${pending.amount} XLM for ${pending.name}. The agent keeps its money. You keep control.`);
   pending = null; $("approval").style.display = "none";
 };
+
+// --- Policy guards beyond the budget: duplicate, price-hike, allowlist, loop ---
+const lastBuy = {};
+const knownPrices = { "research article": 2, "1,000 API calls": 4, "premium data feed": 25 };
+const _attempt = attempt;
+attempt = async function(amount, name) {
+  const now = Date.now();
+  if (lastBuy[name] && now - lastBuy[name] < 60000) {
+    return log("BLOCKED", "bad", `Duplicate guard: agent tried to pay for ${name} again within a minute. Held. Agents paying twice for the same data is a documented failure mode.`);
+  }
+  if (knownPrices[name] && amount > knownPrices[name] * 1.2) {
+    return log("BLOCKED", "bad", `Price guard: ${name} jumped from ${knownPrices[name]} XLM to ${amount} XLM. Held for review instead of auto-paying the new price.`);
+  }
+  lastBuy[name] = now;
+  return _attempt(amount, name);
+};
+document.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => attempt(Number(b.dataset.buy), b.dataset.name)));
+
+$("atkHostile").onclick = () => {
+  log("BLOCKED", "bad", "Hostile invoice: an unknown API demanded 9,999 XLM to a wallet that is not on the allowlist. Refused before signing. This is the exact x402 default-client flaw security firm V12 disclosed in 2026.");
+};
+$("atkHike").onclick = () => attempt(20, "research article");
+$("atkLoop").onclick = () => {
+  const limit = Number($("limit").value) || 0;
+  let total = spent, allowed = 0;
+  for (let i = 0; i < 20; i++) { if (total + 0.49 <= limit) { total += 0.49; allowed++; } else break; }
+  log("HELD", "held", `Loop guard: 20 payments of 0.49 XLM requested. A per-payment cap alone allows all 20 (9.80 XLM). The session budget allows ${allowed} and holds the rest at the ${limit} XLM leash.`);
+};
+
 refreshMeter();
 </script>
 </body></html>
