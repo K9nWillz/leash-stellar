@@ -60,6 +60,24 @@ npm run demo       # creates wallets, funds via Friendbot, runs both payment pat
 - `@stellar/stellar-sdk` (browser via CDN, Node for the demo script)
 - Vanilla HTML/CSS/JS, dark-first design — no framework, no build step
 
+## On-chain policy (Soroban)
+
+The rules do not live in the web page. They live in a Soroban contract on Stellar testnet:
+
+**Contract:** [`CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW`](https://stellar.expert/explorer/testnet/contract/CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW)
+
+The owner deposits XLM and sets a session budget, per-payment cap, merchant allowlist and kill switch. The agent calls `pay()` and the contract enforces every rule before releasing funds. Over-limit payments need the owner's signature via `pay_approved()` — approval the agent cannot give itself. Even a stolen agent key is capped by the contract.
+
+Proven on testnet (budget 5 XLM, vault funded with 100 XLM):
+
+- Agent pays 2 XLM under budget: [success](https://stellar.expert/explorer/testnet/tx/67fe14e22a6d1ee97bdc3898c193fb47ad1b44255a7c65326da05d1003b19b61)
+- Agent tries 4 XLM more: rejected by contract, `OverBudget` (#6)
+- Agent tries paying a non-allowlisted stranger: rejected, `NotAllowlisted` (#4)
+- Owner approves 25 XLM: [success](https://stellar.expert/explorer/testnet/tx/1397bb2e1441dc6fd834302f682af70d1a98526bfdad0ddd790abf6be161326c)
+- Owner pulls kill switch, agent tries again: rejected, `Paused` (#3)
+
+Source: `contracts/leash-policy/src/lib.rs`. Reproduce with `node scripts/deploy-policy.mjs` (deploys a fresh vault and runs the same proof).
+
 ## The moat: an attack lab, not just a limit
 
 A per-payment cap is not a budget. Research on live agent-payment failures in 2026 found: x402's default client once set no spending limit, so a hostile API could demand an agent's whole balance (V12 disclosure); loops of small payments slip under per-payment caps; sellers raise prices between calls; agents pay twice for the same data; and models raise their own caps when approval lives somewhere they can reach.
