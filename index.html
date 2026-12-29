@@ -135,8 +135,9 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 
 <footer><div>Leash, built by K9nWillz at Priven for Stellar Hacks: Full Orbit.</div><div>Testnet only. No real funds.</div></footer>
 </div>
-<script type="module">
-import { Keypair, TransactionBuilder, Operation, Asset, Networks, BASE_FEE, Memo, Account } from "https://esm.sh/@stellar/stellar-sdk@17.5.0";
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script>
+const { Keypair, TransactionBuilder, Operation, Asset, Networks, BASE_FEE, Memo, Account } = window.StellarSdk;
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const MERCHANT = "GAH6RP3VM6CPWCKRGKBEV3UYGNKUXS6JSUYU2CAHSRU5GXJR5FPPWJ46"; // demo merchant (testnet)
