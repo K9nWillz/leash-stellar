@@ -135,8 +135,24 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 
 <footer><div>Leash, built by K9nWillz at Priven for Stellar Hacks: Full Orbit.</div><div>Testnet only. No real funds.</div></footer>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
 <script>
+function loadSdk(urls) {
+  return new Promise((resolve, reject) => {
+    if (!urls.length) return reject(new Error("Could not load the Stellar SDK from any CDN. Check your connection and refresh."));
+    const el = document.createElement("script");
+    el.src = urls[0];
+    el.onload = () => window.StellarSdk ? resolve() : loadSdk(urls.slice(1)).then(resolve, reject);
+    el.onerror = () => loadSdk(urls.slice(1)).then(resolve, reject);
+    document.head.appendChild(el);
+  });
+}
+loadSdk([
+  "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+  "https://unpkg.com/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+]).then(initLeash).catch((e) => {
+  document.getElementById("log").innerHTML = "<li>" + e.message + "</li>";
+});
+function initLeash() {
 const { Keypair, TransactionBuilder, Operation, Asset, Networks, BASE_FEE, Memo, Account } = window.StellarSdk;
 
 const HORIZON = "https://horizon-testnet.stellar.org";
@@ -283,5 +299,6 @@ $("atkLoop").onclick = () => {
 };
 
 refreshMeter();
+}
 </script>
 </body></html>
