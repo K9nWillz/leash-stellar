@@ -60,6 +60,37 @@ npm run demo       # creates wallets, funds via Friendbot, runs both payment pat
 - `@stellar/stellar-sdk` (browser via CDN, Node for the demo script)
 - Vanilla HTML/CSS/JS, dark-first design — no framework, no build step
 
+## Drop-in kit for builders
+
+Leash is not only a demo page. Other builders can put their agent on a leash in minutes.
+
+**SDK** (`sdk/leash.mjs`):
+
+```js
+import { Leash } from "./sdk/leash.mjs";
+
+const leash = new Leash({
+  secret: process.env.AGENT_SECRET,
+  budget: 5,                 // session budget in XLM
+  perPaymentCap: 5,          // max single autonomous payment
+  allowlist: ["G...MERCHANT"],
+});
+
+await leash.pay({ to: "G...MERCHANT", amount: 2, name: "research article" });
+// { status: "paid", hash, explorer, spent: 2, remaining: 3 }
+
+await leash.pay({ to: "G...MERCHANT", amount: 25, name: "premium data feed" });
+// { status: "held", reason: "25 XLM is over the 5 XLM per-payment cap. Needs human approval." }
+```
+
+**MCP server** (`sdk/mcp-server.mjs`): any MCP-capable agent gets four tools, `leash_status`, `leash_check_payment`, `leash_pay`, `leash_pause`.
+
+```sh
+AGENT_SECRET=S... LEASH_BUDGET=5 LEASH_ALLOWLIST=G... node sdk/mcp-server.mjs
+```
+
+Refusals explain exactly why and tell the agent not to retry or split payments, because an LLM told only "error" will try variations. Runnable example: `examples/agent.mjs`.
+
 ## On-chain policy (Soroban)
 
 The rules do not live in the web page. They live in a Soroban contract on Stellar testnet:

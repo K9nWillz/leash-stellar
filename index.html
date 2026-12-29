@@ -133,6 +133,18 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 <p><a href="https://stellar.expert/explorer/testnet/contract/CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW" style="color:var(--green2);font-weight:700">View the policy contract on Stellar Expert</a></p>
 </section>
 
+<section class="section">
+<h2>Drop it into your agent.</h2>
+<p>An SDK and an MCP server, so other builders can put their agent on a leash in minutes. Four tools: status, check, pay, pause. Refusals explain why, in words an agent cannot argue with.</p>
+<pre style="background:#0c0c09;color:#e8e4d4;border-radius:22px;padding:26px;overflow-x:auto;font-family:'IBM Plex Mono',monospace;font-size:14px;line-height:1.7">const leash = new Leash({
+  secret: process.env.AGENT_SECRET,
+  budget: 5, perPaymentCap: 5,
+  allowlist: ["G...MERCHANT"],
+});
+await leash.pay({ to, amount: 2, name: "research article" });
+// paid. 25 XLM? held for a human.</pre>
+<p><a href="https://github.com/K9nWillz/leash-stellar/tree/main/sdk" style="color:var(--green2);font-weight:700">SDK and MCP server on GitHub</a></p>
+</section>
 <footer><div>Leash, built by K9nWillz at Priven for Stellar Hacks: Full Orbit.</div><div>Testnet only. No real funds.</div></footer>
 </div>
 <script>
