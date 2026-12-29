@@ -1,0 +1,17 @@
+{
+  "name": "leash-stellar",
+  "version": "1.0.0",
+  "description": "Leash \u2014 agent payments on Stellar with human-held spending limits",
+  "main": "index.js",
+  "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "start": "npx --yes serve ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "type": "module"
+}
