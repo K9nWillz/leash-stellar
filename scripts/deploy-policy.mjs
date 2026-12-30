@@ -58,38 +58,53 @@ const contract = new Contract(contractId);
 const addr = (a) => new Address(a).toScVal();
 const i128 = (n) => nativeToScVal(n, { type: "i128" });
 
-// 3. Init: budget 5 XLM, per-payment cap 5 XLM
-let r = await submit(owner, contract.call("init", addr(owner.publicKey()), addr(agent.publicKey()), addr(XLM_SAC), i128(5n * STROOP), i128(5n * STROOP)));
+// 3. Init v2: budget 50 XLM, cap 5 XLM, velocity 3 payments / 60s
+let r = await submit(owner, contract.call("init", addr(owner.publicKey()), addr(agent.publicKey()), addr(XLM_SAC), i128(50n * STROOP), i128(5n * STROOP)));
 console.log("init", r.hash, r.status);
-
-// 4. Deposit 100 XLM, allowlist the merchant
 r = await submit(owner, contract.call("deposit", i128(100n * STROOP)));
 console.log("deposit 100 XLM", r.hash, r.status);
 r = await submit(owner, contract.call("set_allowed", addr(MERCHANT), nativeToScVal(true)));
 console.log("allowlist merchant", r.hash, r.status);
 
-
-// 5. Prove the policy on-chain
 async function attempt(label, source, op) {
   try {
     const r = await submit(source, op);
     console.log(label, r.status, r.hash);
     return r;
   } catch (e) {
-    console.log(label, "REJECTED by contract:", String(e.message).slice(0, 160));
+    console.log(label, "REJECTED:", String(e.message).slice(0, 200));
     return null;
   }
 }
-await attempt("agent pays 2 XLM (under budget)", agent, contract.call("pay", addr(MERCHANT), i128(2n * STROOP)));
-await attempt("agent pays 4 XLM (over 5 XLM budget)", agent, contract.call("pay", addr(MERCHANT), i128(4n * STROOP)));
+// Velocity: 3 quick payments pass, the 4th trips the breaker and freezes the agent on-chain
+for (let i = 1; i <= 4; i++) {
+  await attempt(`agent payment ${i} of 1 XLM`, agent, contract.call("pay", addr(MERCHANT), i128(1n * STROOP)));
+}
+await attempt("agent pays while frozen", agent, contract.call("pay", addr(MERCHANT), i128(1n * STROOP)));
+await attempt("owner unfreezes agent", owner, contract.call("set_frozen", nativeToScVal(false)));
+// Capability ticket: one-shot, replay-proof
+const { createHash } = await import("node:crypto");
+const ticketHash = createHash("sha256").update("leash-ticket-" + Date.now()).digest();
+const expiry = BigInt(Math.floor(Date.now() / 1000) + 3600);
+await attempt("owner issues ticket (merchant, max 2 XLM, 1h)", owner,
+  contract.call("issue_ticket", xdr.ScVal.scvBytes(ticketHash), addr(MERCHANT), i128(2n * STROOP), nativeToScVal(expiry, { type: "u64" })));
+await attempt("agent redeems ticket for 2 XLM", agent,
+  contract.call("redeem_ticket", xdr.ScVal.scvBytes(ticketHash), addr(MERCHANT), i128(2n * STROOP)));
+await attempt("agent replays same ticket", agent,
+  contract.call("redeem_ticket", xdr.ScVal.scvBytes(ticketHash), addr(MERCHANT), i128(2n * STROOP)));
+// Timelock: budget raise cannot apply instantly
+await attempt("owner proposes budget raise (600s timelock)", owner,
+  contract.call("propose_budget", i128(500n * STROOP), nativeToScVal(600n, { type: "u64" })));
+await attempt("apply budget raise immediately", owner, contract.call("apply_budget"));
+await attempt("owner cancels pending raise", owner, contract.call("cancel_pending_budget"));
+// Originals still hold
 const stranger = Keypair.random().publicKey();
 await attempt("agent pays stranger (not allowlisted)", agent, contract.call("pay", addr(stranger), i128(1n * STROOP)));
 await attempt("owner approves 25 XLM", owner, contract.call("pay_approved", addr(MERCHANT), i128(25n * STROOP)));
-await attempt("owner pulls kill switch", owner, contract.call("set_paused", nativeToScVal(true)));
-await attempt("agent pays while paused", agent, contract.call("pay", addr(MERCHANT), i128(1n * STROOP)));
 
 writeFileSync(new URL("../policy-deployment.json", import.meta.url), JSON.stringify({
   contractId, owner: owner.publicKey(), agent: agent.publicKey(), merchant: MERCHANT,
+  version: "v2 velocity+freeze, capability tickets, timelocked policy changes",
   note: "testnet demo keys were generated in-session and not persisted",
 }, null, 2));
 console.log("saved policy-deployment.json");

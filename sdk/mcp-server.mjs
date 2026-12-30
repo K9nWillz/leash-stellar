@@ -44,6 +44,15 @@ const tools = [
     },
   },
   {
+    name: "leash_simulate",
+    description: "Dry-run a payment and return a structured refusal code (OK, CAP_EXCEEDED, BUDGET_EXCEEDED, NOT_ALLOWLISTED, VELOCITY_TRIPPED, AGENT_FROZEN, PAUSED, PRICE_HIKE, DUPLICATE) with retryAfterMs where relevant. Always simulate before paying; on any code other than OK, stop and report instead of retrying.",
+    inputSchema: {
+      type: "object",
+      properties: { to: { type: "string" }, amount: { type: "number" }, name: { type: "string" } },
+      required: ["to", "amount"],
+    },
+  },
+  {
     name: "leash_pay",
     description: "Pay on Stellar testnet if the leash policy allows it. Over-budget, over-cap, duplicate, price-hiked or non-allowlisted payments are refused before signing, with the reason.",
     inputSchema: {
@@ -70,6 +79,7 @@ async function callTool(name, args = {}) {
     case "leash_status":
       return { address: leash.address ?? null, ...leash.status() };
     case "leash_check_payment":
+    case "leash_simulate":
       return leash.evaluate(args);
     case "leash_pay":
       if (!leash.pay) return { status: "blocked", reason: "No AGENT_SECRET configured on the MCP server. Policy checks still work via leash_check_payment." };

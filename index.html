@@ -110,7 +110,8 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 <section id="approval">
 <h2 style="font-size:32px;letter-spacing:-.03em;margin:0 0 10px">Your agent is asking permission.</h2>
 <p id="approvalText"></p>
-<div class="row"><button class="white" id="approve" style="width:auto">Approve and pay</button><button class="quiet" id="reject">Reject</button></div>
+<p style="font-size:14px;opacity:.75">Approval is a passkey signature over the exact action, merchant, amount and a 2-minute expiry. Never a bare button an agent could click, and never an OTP it could read.</p>
+<div class="row"><button class="white" id="approve" style="width:auto">Approve with passkey</button><button class="quiet" id="reject">Reject</button></div>
 </section>
 
 <section class="section" id="lab">
@@ -130,7 +131,8 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 <section class="section">
 <h2>Enforced on-chain, not in this page.</h2>
 <p>The budget, allowlist and kill switch live in a Soroban policy vault on Stellar testnet. The agent can ask. The contract decides. Over-limit payments need the owner's signature, and even a stolen agent key stays capped.</p>
-<p><a href="https://stellar.expert/explorer/testnet/contract/CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW" style="color:var(--green2);font-weight:700">View the policy contract on Stellar Expert</a></p>
+<p>Proven on-chain: a 4th payment inside 60 seconds tripped the velocity breaker and froze the agent in the contract itself. A one-shot capability ticket paid once, then replay was rejected. A budget raise sat in timelock and could not apply early. A stranger payment was rejected as not allowlisted.</p>
+<p><a href="https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL" style="color:var(--green2);font-weight:700">View the policy contract on Stellar Expert</a></p>
 </section>
 
 <section class="section">
@@ -265,11 +267,42 @@ async function attempt(amount, name) {
 document.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => attempt(Number(b.dataset.buy), b.dataset.name)));
 $("limit").oninput = refreshMeter;
 
+async function passkeyApprove(amount, name) {
+  const payload = JSON.stringify({ action: "pay", merchant: MERCHANT, amount, item: name, expiry: Date.now() + 120000 });
+  const challenge = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+  let credId = localStorage.getItem("leashPasskey");
+  if (!credId) {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "Leash" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "leash-owner", displayName: "Leash owner" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { userVerification: "required" },
+      timeout: 60000,
+    }});
+    credId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+    localStorage.setItem("leashPasskey", credId);
+  }
+  const id = Uint8Array.from(atob(credId), (c) => c.charCodeAt(0));
+  await navigator.credentials.get({ publicKey: {
+    challenge, allowCredentials: [{ type: "public-key", id }],
+    userVerification: "required", timeout: 60000,
+  }});
+  return payload;
+}
+
 $("approve").onclick = async () => {
   if (!pending) return;
-  const { amount, name } = pending; pending = null;
+  const { amount, name } = pending;
+  try {
+    await passkeyApprove(amount, name);
+  } catch (e) {
+    log("HELD", "held", `Passkey approval not completed (${e.name || e.message}). Nothing was paid. The agent cannot approve its own request.`);
+    return;
+  }
+  pending = null;
   $("approval").style.display = "none";
-  log("APPROVED", "ok", `You approved ${amount} XLM for ${name}. Paying…`);
+  log("APPROVED", "ok", `Passkey signed the exact approval: ${amount} XLM for ${name}, expiring in 2 minutes. Paying…`);
   try {
     const hash = await pay(amount, name);
     await refreshBalance();

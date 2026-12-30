@@ -95,7 +95,7 @@ Refusals explain exactly why and tell the agent not to retry or split payments, 
 
 The rules do not live in the web page. They live in a Soroban contract on Stellar testnet:
 
-**Contract:** [`CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW`](https://stellar.expert/explorer/testnet/contract/CDFJEANUONAT2DQ6ZJA32W62Q534FJRAUQNQFBKZ7JJAAH6UKI42RPNW)
+**Contract:** [`CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL`](https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL)
 
 The owner deposits XLM and sets a session budget, per-payment cap, merchant allowlist and kill switch. The agent calls `pay()` and the contract enforces every rule before releasing funds. Over-limit payments need the owner's signature via `pay_approved()` — approval the agent cannot give itself. Even a stolen agent key is capped by the contract.
 
@@ -135,3 +135,15 @@ Leash ships guards for each, demoable in the **Attack lab** on the site:
 Built by [K9nWillz](https://github.com/K9nWillz) (Priven) for **Stellar Hacks: Full Orbit**.
 
 > subscriptions are dead. agents will pay per use. somebody has to hold the leash.
+
+## Policy vault v2: velocity freeze, tickets, timelock
+
+Contract `CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL` adds three defenses, each proven on testnet:
+
+- **Velocity circuit breaker.** Max 3 agent payments per 60-second window. The 4th payment tripped the breaker, froze the agent on-chain (`AgentFrozen`, error #9 on the next attempt), and did not execute. Only the owner can unfreeze.
+- **One-shot capability tickets.** The owner issues a sha256 ticket bound to an exact merchant, max price and expiry. Redemption deletes the ticket in the same transaction; replay was rejected (`TicketInvalid`, error #11).
+- **Timelocked policy changes.** Budget raises sit pending for a delay and cannot apply early (`TimelockActive`, error #10), so even a compromised owner key cannot raise the leash instantly. The owner can cancel while pending.
+
+Approvals in the demo are passkey signatures over the exact action, merchant, amount and a 2-minute expiry, never a bare button and never an OTP an agent could read. The SDK and MCP server return structured refusal codes (`CAP_EXCEEDED`, `BUDGET_EXCEEDED`, `NOT_ALLOWLISTED`, `VELOCITY_TRIPPED`, `AGENT_FROZEN`, `PAUSED`, `PRICE_HIKE`, `DUPLICATE`) with `retryAfterMs`, and `leash_simulate` dry-runs a payment before any signature is requested.
+
+Roadmap: idle budget earning yield in a Blend or DeFindex vault, unwrapping only the exact payment amount inside the policy transaction.

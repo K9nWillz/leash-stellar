@@ -7,7 +7,7 @@
 //! Over-limit payments require the owner's own authorization via
 //! `pay_approved`. Even a stolen agent key is capped by this contract.
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, token, Address, Env};
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN, Env};
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -20,6 +20,11 @@ pub enum Error {
     OverPerPaymentCap = 5,
     OverBudget = 6,
     InvalidAmount = 7,
+    VelocityTripped = 8,
+    AgentFrozen = 9,
+    TimelockActive = 10,
+    TicketInvalid = 11,
+    TicketExpired = 12,
 }
 
 #[contracttype]
@@ -33,6 +38,16 @@ enum DataKey {
     Spent,
     Paused,
     Allowed(Address),
+    Frozen,
+    WindowStart,
+    WindowCount,
+    WindowSpent,
+    MaxPerWindow,
+    MaxWindowAmount,
+    WindowSecs,
+    PendingBudget,
+    PendingBudgetAt,
+    Ticket(BytesN<32>),
 }
 
 #[contract]
@@ -61,6 +76,13 @@ impl LeashPolicy {
         s.set(&DataKey::PerPaymentCap, &per_payment_cap);
         s.set(&DataKey::Spent, &0i128);
         s.set(&DataKey::Paused, &false);
+        s.set(&DataKey::Frozen, &false);
+        s.set(&DataKey::WindowStart, &0u64);
+        s.set(&DataKey::WindowCount, &0u32);
+        s.set(&DataKey::WindowSpent, &0i128);
+        s.set(&DataKey::MaxPerWindow, &3u32);
+        s.set(&DataKey::MaxWindowAmount, &budget);
+        s.set(&DataKey::WindowSecs, &60u64);
         Ok(())
     }
 
@@ -91,6 +113,33 @@ impl LeashPolicy {
         if Self::paused(env.clone()) {
             return Err(Error::Paused);
         }
+        if Self::frozen(env.clone()) {
+            return Err(Error::AgentFrozen);
+        }
+        // Rolling-window velocity breaker. A trip freezes the agent
+        // on-chain and the payment does not execute. The transaction
+        // succeeds as a freeze record, because a reverted call would
+        // roll the freeze back with it.
+        let now = env.ledger().timestamp();
+        let window_secs: u64 = env.storage().instance().get(&DataKey::WindowSecs).unwrap_or(60);
+        let mut window_start: u64 = env.storage().instance().get(&DataKey::WindowStart).unwrap_or(0);
+        let mut window_count: u32 = env.storage().instance().get(&DataKey::WindowCount).unwrap_or(0);
+        let mut window_spent: i128 = env.storage().instance().get(&DataKey::WindowSpent).unwrap_or(0);
+        if now >= window_start + window_secs {
+            window_start = now;
+            window_count = 0;
+            window_spent = 0;
+        }
+        let max_per_window: u32 = env.storage().instance().get(&DataKey::MaxPerWindow).unwrap_or(3);
+        let max_window_amount: i128 = env.storage().instance().get(&DataKey::MaxWindowAmount).unwrap_or(0);
+        if window_count >= max_per_window || window_spent + amount > max_window_amount {
+            env.storage().instance().set(&DataKey::Frozen, &true);
+            env.storage().instance().set(&DataKey::WindowStart, &window_start);
+            env.storage().instance().set(&DataKey::WindowCount, &window_count);
+            env.storage().instance().set(&DataKey::WindowSpent, &window_spent);
+            env.events().publish((symbol_short!("frozen"),), amount);
+            return Ok(());
+        }
         if !Self::is_allowed(env.clone(), to.clone()) {
             return Err(Error::NotAllowlisted);
         }
@@ -110,6 +159,9 @@ impl LeashPolicy {
         env.storage()
             .instance()
             .set(&DataKey::Spent, &(spent + amount));
+        env.storage().instance().set(&DataKey::WindowStart, &window_start);
+        env.storage().instance().set(&DataKey::WindowCount, &(window_count + 1));
+        env.storage().instance().set(&DataKey::WindowSpent, &(window_spent + amount));
         Ok(())
     }
 
@@ -158,6 +210,99 @@ impl LeashPolicy {
         env.storage()
             .instance()
             .set(&DataKey::Allowed(merchant), &allowed);
+        Ok(())
+    }
+
+    /// Owner sets the rolling-window velocity limits.
+    pub fn set_velocity(env: Env, max_per_window: u32, max_window_amount: i128, window_secs: u64) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        let s = env.storage().instance();
+        s.set(&DataKey::MaxPerWindow, &max_per_window);
+        s.set(&DataKey::MaxWindowAmount, &max_window_amount);
+        s.set(&DataKey::WindowSecs, &window_secs);
+        Ok(())
+    }
+
+    /// Owner unfreezes the agent after a velocity trip.
+    pub fn set_frozen(env: Env, frozen: bool) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        env.storage().instance().set(&DataKey::Frozen, &frozen);
+        if !frozen {
+            env.storage().instance().set(&DataKey::WindowCount, &0u32);
+            env.storage().instance().set(&DataKey::WindowSpent, &0i128);
+            env.storage().instance().set(&DataKey::WindowStart, &env.ledger().timestamp());
+        }
+        Ok(())
+    }
+
+    /// Policy changes are timelocked. Even a compromised owner key cannot
+    /// raise the budget instantly; the change sits pending and visible
+    /// until the delay passes, and the owner can cancel it meanwhile.
+    pub fn propose_budget(env: Env, budget: i128, delay_secs: u64) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        let s = env.storage().instance();
+        s.set(&DataKey::PendingBudget, &budget);
+        s.set(&DataKey::PendingBudgetAt, &(env.ledger().timestamp() + delay_secs));
+        Ok(())
+    }
+
+    pub fn apply_budget(env: Env) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        let s = env.storage().instance();
+        let at: u64 = s.get(&DataKey::PendingBudgetAt).unwrap_or(0);
+        if at == 0 || env.ledger().timestamp() < at {
+            return Err(Error::TimelockActive);
+        }
+        let budget: i128 = s.get(&DataKey::PendingBudget).unwrap_or(0);
+        s.set(&DataKey::Budget, &budget);
+        s.remove(&DataKey::PendingBudget);
+        s.remove(&DataKey::PendingBudgetAt);
+        Ok(())
+    }
+
+    pub fn cancel_pending_budget(env: Env) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        let s = env.storage().instance();
+        s.remove(&DataKey::PendingBudget);
+        s.remove(&DataKey::PendingBudgetAt);
+        Ok(())
+    }
+
+    /// One-shot capability ticket: the owner binds a hash to an exact
+    /// merchant, max price and expiry. The agent redeems it once; the
+    /// ticket is deleted in the same transaction, so replay, price hikes
+    /// and wallet grabs have nothing left to redeem.
+    pub fn issue_ticket(env: Env, hash: BytesN<32>, merchant: Address, max_price: i128, expiry: u64) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        env.storage().persistent().set(&DataKey::Ticket(hash), &(merchant, max_price, expiry));
+        Ok(())
+    }
+
+    pub fn redeem_ticket(env: Env, hash: BytesN<32>, to: Address, amount: i128) -> Result<(), Error> {
+        let agent = Self::agent(env.clone())?;
+        agent.require_auth();
+        if Self::paused(env.clone()) {
+            return Err(Error::Paused);
+        }
+        if Self::frozen(env.clone()) {
+            return Err(Error::AgentFrozen);
+        }
+        let key = DataKey::Ticket(hash);
+        let (merchant, max_price, expiry): (Address, i128, u64) = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::TicketInvalid)?;
+        if env.ledger().timestamp() > expiry {
+            return Err(Error::TicketExpired);
+        }
+        if to != merchant || amount <= 0 || amount > max_price {
+            return Err(Error::TicketInvalid);
+        }
+        env.storage().persistent().remove(&key);
+        let token = Self::token(env.clone())?;
+        token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
+        env.events().publish((symbol_short!("ticket"),), amount);
         Ok(())
     }
 
@@ -217,6 +362,14 @@ impl LeashPolicy {
             .instance()
             .get(&DataKey::Paused)
             .unwrap_or(false)
+    }
+
+    pub fn frozen(env: Env) -> bool {
+        env.storage().instance().get(&DataKey::Frozen).unwrap_or(false)
+    }
+
+    pub fn pending_budget_at(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::PendingBudgetAt).unwrap_or(0)
     }
 
     pub fn is_allowed(env: Env, merchant: Address) -> bool {
