@@ -8,6 +8,7 @@ Institutions are not holding back on agentic commerce because of AI capability. 
 
 Policy vault v2: [`CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL`](https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL)
 Call-tree firewall v3: [`CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362`](https://stellar.expert/explorer/testnet/contract/CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362)
+Passkey approval v4: [`CC4J7HJPTY4SLRUCNNT4JDWT4YFQOFEZOMSD32WPNSH2MSYWBUKN77IG`](https://stellar.expert/explorer/testnet/contract/CC4J7HJPTY4SLRUCNNT4JDWT4YFQOFEZOMSD32WPNSH2MSYWBUKN77IG)
 Live demo: https://k9nwillz.github.io/leash-stellar/
 
 | Enterprise control | On-chain proof |
@@ -17,11 +18,11 @@ Live demo: https://k9nwillz.github.io/leash-stellar/
 | Cryptographic purchase order: one-shot ticket bound to vendor, max price, expiry | Ticket redeemed once; replay reverted `TicketInvalid` error #11 |
 | Call-tree firewall: intent digest pins the exact invocation, swapped arguments die | Trojan amount swap under a valid digest reverted `CallTreeMismatch` error #12; exact intent paid, replay reverted #12 |
 | Deterministic audit logs for SOC teams | MCP `leash_simulate` returns structured codes: `CAP_EXCEEDED`, `VELOCITY_TRIPPED`, `NOT_ALLOWLISTED`, `AGENT_FROZEN` |
-| Approval an agent cannot fake | Passkey signature over exact action, merchant, amount and 2-minute expiry. Never a bare button, never an OTP an agent could read |
+| Approval an agent cannot fake | P-256 passkey signature over exact merchant, amount and expiry, verified on-chain by Soroban `secp256r1_verify`. Tampered amount rejected by the host crypto check, exact approval paid 25 XLM over a 5 XLM leash, replay rejected. Never a bare button, never an OTP an agent could read |
 
 Every department can run its own isolated Soroban policy vault with hard caps, giving finance a clean verifiable ledger on Stellar Expert without exposing the master treasury key. Roadmap rails: SEP-10 authentication, SEP-24 anchor ramps, SEP-38 RFQ quotes, idle budget in a Blend v2.1 or DeFindex yield vault unwrapping only the exact payment amount, and ZK-proven policy compliance so budgets and vendor identities stay private (full circuit design in `docs/zk-policy-design.md`).
 
-Honest boundaries: passkey approval is client-bound in this demo, production binds it in a passkey-kit smart account where the chain verifies P-256. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
+Honest boundaries: the demo approval card uses WebAuthn in the browser, and the v4 contract verifies the same P-256 signature scheme on-chain with a registered owner passkey. Wiring the browser assertion straight into the v4 call is the remaining integration step. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
 
 ## Who it is for
 

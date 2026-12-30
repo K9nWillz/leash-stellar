@@ -51,6 +51,8 @@ enum DataKey {
     PendingBudgetAt,
     Ticket(BytesN<32>),
     Intent(BytesN<32>),
+    OwnerPasskey,
+    UsedApproval(BytesN<32>),
 }
 
 #[contract]
@@ -352,6 +354,47 @@ impl LeashPolicy {
         let token = Self::token(env.clone())?;
         token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
         env.events().publish((symbol_short!("intent"),), amount);
+        Ok(())
+    }
+
+    /// Register the owner's passkey (P-256 / secp256r1, SEC-1 uncompressed).
+    pub fn set_owner_passkey(env: Env, public_key: BytesN<65>) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        env.storage().instance().set(&DataKey::OwnerPasskey, &public_key);
+        Ok(())
+    }
+
+    /// Over-limit approval verified on-chain. The owner passkey signs a
+    /// digest binding the exact merchant, amount and expiry. The contract
+    /// verifies the P-256 signature with the Soroban host function, so
+    /// approval is cryptographic, not a button and not an OTP. Each
+    /// approval digest is single-use.
+    pub fn pay_passkey_approved(env: Env, to: Address, amount: i128, expiry: u64, signature: BytesN<64>) -> Result<(), Error> {
+        if env.ledger().timestamp() > expiry {
+            return Err(Error::TicketExpired);
+        }
+        let public_key: BytesN<65> = env
+            .storage()
+            .instance()
+            .get(&DataKey::OwnerPasskey)
+            .ok_or(Error::NotInitialized)?;
+        let mut buf = Bytes::new(&env);
+        buf.append(&to.clone().to_xdr(&env));
+        buf.append(&Bytes::from_array(&env, &amount.to_be_bytes()));
+        buf.append(&Bytes::from_array(&env, &expiry.to_be_bytes()));
+        buf.append(&Bytes::from_slice(&env, b"approve"));
+        let digest = env.crypto().sha256(&buf);
+        let used_key = DataKey::UsedApproval(digest.clone().into());
+        if env.storage().persistent().has(&used_key) {
+            return Err(Error::TicketInvalid);
+        }
+        // Traps on an invalid signature: a forged or tampered approval
+        // cannot execute.
+        env.crypto().secp256r1_verify(&public_key, &digest, &signature);
+        env.storage().persistent().set(&used_key, &true);
+        let token = Self::token(env.clone())?;
+        token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
+        env.events().publish((symbol_short!("passkey"),), amount);
         Ok(())
     }
 
