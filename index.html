@@ -268,35 +268,94 @@ async function attempt(amount, name) {
 document.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => attempt(Number(b.dataset.buy), b.dataset.name)));
 $("limit").oninput = refreshMeter;
 
+const PASSKEY_VERIFIER = "CDHNYPGZET34S2FN6SGPOOCQ3FUPCCTVELWRWAAW25F254UB56K6KSUY";
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+
+function derToRaw(der) {
+  const bytes = new Uint8Array(der);
+  let offset = 2;
+  if (bytes[1] & 0x80) offset += bytes[1] & 0x7f;
+  const readInt = () => {
+    const len = bytes[offset + 1];
+    let value = bytes.slice(offset + 2, offset + 2 + len);
+    offset += 2 + len;
+    while (value.length > 32) value = value.slice(1);
+    const out = new Uint8Array(32);
+    out.set(value, 32 - value.length);
+    return out;
+  };
+  const r = readInt();
+  const s = readInt();
+  return new Uint8Array([...r, ...s]);
+}
+
 async function passkeyApprove(amount, name) {
   const payload = JSON.stringify({ action: "pay", merchant: MERCHANT, amount, item: name, expiry: Date.now() + 120000 });
   const challenge = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
   let credId = localStorage.getItem("leashPasskey");
-  if (!credId) {
+  if (!credId || !localStorage.getItem("leashPasskeyPub")) {
     const cred = await navigator.credentials.create({ publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
       rp: { name: "Leash" },
       user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "leash-owner", displayName: "Leash owner" },
-      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
       authenticatorSelection: { userVerification: "required" },
       timeout: 60000,
     }});
-    credId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+    credId = b64(cred.rawId);
     localStorage.setItem("leashPasskey", credId);
+    const spki = new Uint8Array(cred.response.getPublicKey());
+    localStorage.setItem("leashPasskeyPub", b64(spki.slice(-65)));
   }
-  const id = Uint8Array.from(atob(credId), (c) => c.charCodeAt(0));
-  await navigator.credentials.get({ publicKey: {
-    challenge, allowCredentials: [{ type: "public-key", id }],
+  const assertion = await navigator.credentials.get({ publicKey: {
+    challenge, allowCredentials: [{ type: "public-key", id: unb64(credId) }],
     userVerification: "required", timeout: 60000,
   }});
-  return payload;
+  return {
+    payload,
+    digest: new Uint8Array(challenge),
+    publicKey: unb64(localStorage.getItem("leashPasskeyPub")),
+    authenticatorData: new Uint8Array(assertion.response.authenticatorData),
+    clientDataJSON: new Uint8Array(assertion.response.clientDataJSON),
+    signature: derToRaw(assertion.response.signature),
+  };
+}
+
+// Send the browser assertion to the Soroban verifier contract. The chain
+// checks the challenge binding and verifies the P-256 signature itself.
+async function verifyAssertionOnChain(approval) {
+  const SDK = window.StellarSdk;
+  const contract = new SDK.Contract(PASSKEY_VERIFIER);
+  const bytes = (u8) => SDK.xdr.ScVal.scvBytes(u8);
+  const source = agent.publicKey();
+  const accountRes = await fetch(`https://horizon-testnet.stellar.org/accounts/${source}`);
+  const { sequence } = await accountRes.json();
+  const tx = new SDK.TransactionBuilder(new SDK.Account(source, sequence), {
+    fee: SDK.BASE_FEE, networkPassphrase: SDK.Networks.TESTNET,
+  }).addOperation(contract.call("verify_passkey_assertion",
+    bytes(approval.publicKey), bytes(approval.digest),
+    bytes(approval.authenticatorData), bytes(approval.clientDataJSON),
+    bytes(approval.signature),
+  )).setTimeout(60).build();
+  const res = await fetch("https://soroban-testnet.stellar.org", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "simulateTransaction", params: { transaction: tx.toXDR() } }),
+  });
+  const body = await res.json();
+  const xdr = body.result?.results?.[0]?.xdr;
+  if (!xdr) throw new Error("verifier simulation failed");
+  return SDK.xdr.ScVal.fromXDR(xdr, "base64").b();
 }
 
 $("approve").onclick = async () => {
   if (!pending) return;
   const { amount, name } = pending;
   try {
-    await passkeyApprove(amount, name);
+    const approval = await passkeyApprove(amount, name);
+    const verified = await verifyAssertionOnChain(approval);
+    if (!verified) throw new Error("on-chain verifier rejected the assertion");
+    log("VERIFIED", "ok", `Soroban verifier contract checked your passkey assertion on-chain: challenge bound to this approval, P-256 signature valid. <a target="_blank" href="https://stellar.expert/explorer/testnet/contract/${PASSKEY_VERIFIER}">View verifier</a>`);
   } catch (e) {
     log("HELD", "held", `Passkey approval not completed (${e.name || e.message}). Nothing was paid. The agent cannot approve its own request.`);
     return;

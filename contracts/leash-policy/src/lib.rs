@@ -398,6 +398,35 @@ impl LeashPolicy {
         Ok(())
     }
 
+    /// Verify a real WebAuthn assertion on-chain. The browser passkey
+    /// signs authenticatorData || sha256(clientDataJSON), and the
+    /// clientDataJSON carries the approval digest as its challenge.
+    /// The contract checks the challenge binding, recomputes the signed
+    /// message hash, and verifies the P-256 signature with the host
+    /// function. Returns true only for a genuine assertion over this
+    /// exact approval digest.
+    pub fn verify_passkey_assertion(
+        env: Env,
+        public_key: BytesN<65>,
+        digest: BytesN<32>,
+        authenticator_data: Bytes,
+        client_data_json: Bytes,
+        signature: BytesN<64>,
+    ) -> bool {
+        // clientDataJSON must contain "challenge":"<base64url(digest)>"
+        let challenge = base64url(&env, &digest);
+        if !contains(&client_data_json, &challenge) {
+            return false;
+        }
+        let client_hash = env.crypto().sha256(&client_data_json);
+        let mut msg = authenticator_data.clone();
+        msg.append(&Bytes::from_array(&env, &client_hash.to_array()));
+        let message_digest = env.crypto().sha256(&msg);
+        // Traps on invalid signature.
+        env.crypto().secp256r1_verify(&public_key, &message_digest, &signature);
+        true
+    }
+
     /// Owner withdraws unspent funds.
     pub fn withdraw(env: Env, amount: i128) -> Result<(), Error> {
         let owner = Self::owner(env.clone())?;
@@ -569,10 +598,78 @@ mod test {
     }
 
     #[test]
+    fn webauthn_assertion_verifies() {
+        let (env, client, _owner, _agent, _merchant) = setup();
+        fn hex(env: &Env, s: &str) -> Bytes {
+            let mut out = Bytes::new(env);
+            let b = s.as_bytes();
+            let mut i = 0;
+            while i < b.len() {
+                let hi = (b[i] as char).to_digit(16).unwrap() as u8;
+                let lo = (b[i + 1] as char).to_digit(16).unwrap() as u8;
+                out.push_back(hi * 16 + lo);
+                i += 2;
+            }
+            out
+        }
+        let pubkey: BytesN<65> = hex(&env, "04918e5f332133e4cf3b2dc8479b1313e82d98ef4dd0294a178794bc665883544192b35be793103116cf1a9fb7aa875c27cc538697040015b3f1533984e55d302b").try_into().unwrap();
+        let digest: BytesN<32> = hex(&env, "87649a9485f9a84c062de410fa7d3be771f8b7e2763795d8cd518000e0ae0da1").try_into().unwrap();
+        let auth = hex(&env, "8384711108627eca8549fad8115231c896e4d6b48c9b83b1cb3d136f12d88b7a0500000001");
+        let client_json = hex(&env, "7b2274797065223a22776562617574686e2e676574222c226368616c6c656e6765223a22683253616c495835714577474c6551512d6e303735334834742d4a324e3558597a564741414f4375446145222c226f726967696e223a2268747470733a2f2f6b396e77696c6c7a2e6769746875622e696f222c2263726f73734f726967696e223a66616c73657d");
+        let sig: BytesN<64> = hex(&env, "fc9c6b4a75b22a324b10250edbcb88952b19c867d3658630112c50a31dbbcf7627db049affff23a6f543d88ade2f46d0502105302853e83a30cc0c3ec04279d1").try_into().unwrap();
+        assert!(client.verify_passkey_assertion(&pubkey, &digest, &auth, &client_json, &sig));
+    }
+
+    #[test]
     fn kill_switch_blocks_agent() {
         let (_env, client, _owner, _agent, merchant) = setup();
         client.set_paused(&true);
         let result = client.try_pay(&merchant, &XLM);
         assert_eq!(result, Err(Ok(Error::Paused)));
     }
+}
+
+
+fn base64url(env: &Env, input: &BytesN<32>) -> Bytes {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let bytes = input.to_array();
+    let mut out = Bytes::new(env);
+    let mut i = 0;
+    while i + 3 <= 32 {
+        let n = ((bytes[i] as u32) << 16) | ((bytes[i + 1] as u32) << 8) | bytes[i + 2] as u32;
+        out.push_back(TABLE[(n >> 18) as usize & 63]);
+        out.push_back(TABLE[(n >> 12) as usize & 63]);
+        out.push_back(TABLE[(n >> 6) as usize & 63]);
+        out.push_back(TABLE[n as usize & 63]);
+        i += 3;
+    }
+    // 32 bytes = 10 full groups + 2 remaining bytes -> 3 chars, no padding.
+    let n = ((bytes[30] as u32) << 16) | ((bytes[31] as u32) << 8);
+    out.push_back(TABLE[(n >> 18) as usize & 63]);
+    out.push_back(TABLE[(n >> 12) as usize & 63]);
+    out.push_back(TABLE[(n >> 6) as usize & 63]);
+    out
+}
+
+fn contains(haystack: &Bytes, needle: &Bytes) -> bool {
+    if needle.len() == 0 || haystack.len() < needle.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i + needle.len() <= haystack.len() {
+        let mut matched = true;
+        let mut j = 0;
+        while j < needle.len() {
+            if haystack.get(i + j) != needle.get(j) {
+                matched = false;
+                break;
+            }
+            j += 1;
+        }
+        if matched {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }

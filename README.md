@@ -9,6 +9,7 @@ Institutions are not holding back on agentic commerce because of AI capability. 
 Policy vault v2: [`CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL`](https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL)
 Call-tree firewall v3: [`CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362`](https://stellar.expert/explorer/testnet/contract/CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362)
 Passkey approval v4: [`CC4J7HJPTY4SLRUCNNT4JDWT4YFQOFEZOMSD32WPNSH2MSYWBUKN77IG`](https://stellar.expert/explorer/testnet/contract/CC4J7HJPTY4SLRUCNNT4JDWT4YFQOFEZOMSD32WPNSH2MSYWBUKN77IG)
+WebAuthn verifier v5: [`CDHNYPGZET34S2FN6SGPOOCQ3FUPCCTVELWRWAAW25F254UB56K6KSUY`](https://stellar.expert/explorer/testnet/contract/CDHNYPGZET34S2FN6SGPOOCQ3FUPCCTVELWRWAAW25F254UB56K6KSUY)
 Live demo: https://k9nwillz.github.io/leash-stellar/
 
 | Enterprise control | On-chain proof |
@@ -22,7 +23,7 @@ Live demo: https://k9nwillz.github.io/leash-stellar/
 
 Every department can run its own isolated Soroban policy vault with hard caps, giving finance a clean verifiable ledger on Stellar Expert without exposing the master treasury key. Roadmap rails: SEP-10 authentication, SEP-24 anchor ramps, SEP-38 RFQ quotes, idle budget in a Blend v2.1 or DeFindex yield vault unwrapping only the exact payment amount, and ZK-proven policy compliance so budgets and vendor identities stay private (full circuit design in `docs/zk-policy-design.md`).
 
-Honest boundaries: the demo approval card uses WebAuthn in the browser, and the v4 contract verifies the same P-256 signature scheme on-chain with a registered owner passkey. Wiring the browser assertion straight into the v4 call is the remaining integration step. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
+Honest boundaries: the demo approval flow is wired end to end. The browser passkey signs the approval digest as its WebAuthn challenge, and the site sends the assertion to the v5 Soroban verifier, which checks the challenge binding and verifies the P-256 signature on-chain before payment proceeds. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
 
 ## Who it is for
 
@@ -152,7 +153,7 @@ Roadmap: idle budget earning yield in a Blend or DeFindex vault, unwrapping only
 
 ```bash
 npm test              # 7 SDK policy tests (allowlist, cap, budget, price hike, velocity freeze, kill switch)
-npm run test:contract # 7 Soroban contract tests (freeze #9, timelock #10, ticket #11, trojan #12, kill switch)
+npm run test:contract # 8 Soroban contract tests (freeze #9, timelock #10, ticket #11, trojan #12, kill switch)
 ```
 
 
