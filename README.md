@@ -122,6 +122,18 @@ Leash ships guards for each, demoable in the **Attack lab** on the site:
 - **Human approval the agent cannot reach** — over-limit payments wait for a person, with a kill switch above everything.
 - **Anti-replay x402 server** (`scripts/x402-server.mjs`) — HTTP 402 paywall where each payment is bound to a one-time nonce memo; replaying an old transaction hash is rejected.
 
+## Policy vault v2: velocity freeze, tickets, timelock
+
+Contract `CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL` adds three defenses, each proven on testnet:
+
+- **Velocity circuit breaker.** Max 3 agent payments per 60-second window. The 4th payment tripped the breaker, froze the agent on-chain (`AgentFrozen`, error #9 on the next attempt), and did not execute. Only the owner can unfreeze.
+- **One-shot capability tickets.** The owner issues a sha256 ticket bound to an exact merchant, max price and expiry. Redemption deletes the ticket in the same transaction; replay was rejected (`TicketInvalid`, error #11).
+- **Timelocked policy changes.** Budget raises sit pending for a delay and cannot apply early (`TimelockActive`, error #10), so even a compromised owner key cannot raise the leash instantly. The owner can cancel while pending.
+
+Approvals in the demo are passkey signatures over the exact action, merchant, amount and a 2-minute expiry, never a bare button and never an OTP an agent could read. The SDK and MCP server return structured refusal codes (`CAP_EXCEEDED`, `BUDGET_EXCEEDED`, `NOT_ALLOWLISTED`, `VELOCITY_TRIPPED`, `AGENT_FROZEN`, `PAUSED`, `PRICE_HIKE`, `DUPLICATE`) with `retryAfterMs`, and `leash_simulate` dry-runs a payment before any signature is requested.
+
+Roadmap: idle budget earning yield in a Blend or DeFindex vault, unwrapping only the exact payment amount inside the policy transaction.
+
 ## Roadmap
 
 - Soroban smart-account policy: enforce the leash **on-chain** (per-agent limits, allowlisted merchants, expiry) instead of in the client.
@@ -136,14 +148,3 @@ Built by [K9nWillz](https://github.com/K9nWillz) (Priven) for **Stellar Hacks: F
 
 > subscriptions are dead. agents will pay per use. somebody has to hold the leash.
 
-## Policy vault v2: velocity freeze, tickets, timelock
-
-Contract `CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL` adds three defenses, each proven on testnet:
-
-- **Velocity circuit breaker.** Max 3 agent payments per 60-second window. The 4th payment tripped the breaker, froze the agent on-chain (`AgentFrozen`, error #9 on the next attempt), and did not execute. Only the owner can unfreeze.
-- **One-shot capability tickets.** The owner issues a sha256 ticket bound to an exact merchant, max price and expiry. Redemption deletes the ticket in the same transaction; replay was rejected (`TicketInvalid`, error #11).
-- **Timelocked policy changes.** Budget raises sit pending for a delay and cannot apply early (`TimelockActive`, error #10), so even a compromised owner key cannot raise the leash instantly. The owner can cancel while pending.
-
-Approvals in the demo are passkey signatures over the exact action, merchant, amount and a 2-minute expiry, never a bare button and never an OTP an agent could read. The SDK and MCP server return structured refusal codes (`CAP_EXCEEDED`, `BUDGET_EXCEEDED`, `NOT_ALLOWLISTED`, `VELOCITY_TRIPPED`, `AGENT_FROZEN`, `PAUSED`, `PRICE_HIKE`, `DUPLICATE`) with `retryAfterMs`, and `leash_simulate` dry-runs a payment before any signature is requested.
-
-Roadmap: idle budget earning yield in a Blend or DeFindex vault, unwrapping only the exact payment amount inside the policy transaction.
