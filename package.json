@@ -1,15 +1,17 @@
 {
   "name": "leash-stellar",
   "version": "1.0.0",
-  "description": "Leash \u2014 agent payments on Stellar with human-held spending limits",
-  "main": "index.js",
+  "description": "Leash: agent payments on Stellar with human-held policy (SDK, MCP server, Soroban vault)",
+  "main": "sdk/leash.mjs",
   "scripts": {
+    "start": "npx --yes serve .",
     "demo": "node scripts/demo.mjs",
-    "start": "npx --yes serve ."
+    "test": "node --test test/policy.test.mjs",
+    "test:contract": "cd contracts && cargo test"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "K9nWillz",
+  "license": "MIT",
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   },

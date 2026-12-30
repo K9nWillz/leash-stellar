@@ -147,6 +147,15 @@ Approvals in the demo are passkey signatures over the exact action, merchant, am
 
 Roadmap: idle budget earning yield in a Blend or DeFindex vault, unwrapping only the exact payment amount inside the policy transaction.
 
+## Tests
+
+```bash
+npm test              # 7 SDK policy tests (allowlist, cap, budget, price hike, velocity freeze, kill switch)
+npm run test:contract # 7 Soroban contract tests (freeze #9, timelock #10, ticket #11, trojan #12, kill switch)
+```
+
+CI runs both suites on every push.
+
 ## Roadmap
 
 - Soroban smart-account policy: enforce the leash **on-chain** (per-agent limits, allowlisted merchants, expiry) instead of in the client.

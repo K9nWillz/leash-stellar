@@ -428,3 +428,108 @@ impl LeashPolicy {
             .unwrap_or(false)
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use soroban_sdk::testutils::{Address as _, Ledger};
+    use soroban_sdk::{token, Address, Env};
+
+    const XLM: i128 = 10_000_000;
+
+    fn setup() -> (Env, LeashPolicyClient<'static>, Address, Address, Address) {
+        let env = Env::default();
+        env.mock_all_auths();
+        let owner = Address::generate(&env);
+        let agent = Address::generate(&env);
+        let merchant = Address::generate(&env);
+        let sac = env.register_stellar_asset_contract_v2(owner.clone());
+        let token_id = sac.address();
+        token::StellarAssetClient::new(&env, &token_id).mint(&owner, &(100 * XLM));
+        let contract_id = env.register(LeashPolicy, ());
+        let client = LeashPolicyClient::new(&env, &contract_id);
+        client.init(&owner, &agent, &token_id, &(50 * XLM), &(5 * XLM));
+        client.deposit(&(100 * XLM));
+        client.set_allowed(&merchant, &true);
+        // Leak env/client lifetimes for test ergonomics.
+        let env = unsafe { &*(&env as *const Env) }.clone();
+        (env, client, owner, agent, merchant)
+    }
+
+    #[test]
+    fn agent_pays_under_budget() {
+        let (_env, client, _owner, _agent, merchant) = setup();
+        client.pay(&merchant, &(2 * XLM));
+        assert_eq!(client.spent(), 2 * XLM);
+    }
+
+    #[test]
+    fn stranger_is_not_allowlisted() {
+        let (env, client, _owner, _agent, _merchant) = setup();
+        let stranger = Address::generate(&env);
+        let result = client.try_pay(&stranger, &XLM);
+        assert_eq!(result, Err(Ok(Error::NotAllowlisted)));
+    }
+
+    #[test]
+    fn velocity_breaker_freezes_agent() {
+        let (_env, client, _owner, _agent, merchant) = setup();
+        for _ in 0..3 {
+            client.pay(&merchant, &XLM);
+        }
+        // 4th payment trips the breaker: no transfer, agent frozen.
+        client.pay(&merchant, &XLM);
+        assert!(client.frozen());
+        assert_eq!(client.spent(), 3 * XLM);
+        let result = client.try_pay(&merchant, &XLM);
+        assert_eq!(result, Err(Ok(Error::AgentFrozen)));
+    }
+
+    #[test]
+    fn budget_raise_is_timelocked() {
+        let (env, client, _owner, _agent, _merchant) = setup();
+        client.propose_budget(&(500 * XLM), &600);
+        let result = client.try_apply_budget();
+        assert_eq!(result, Err(Ok(Error::TimelockActive)));
+        env.ledger().with_mut(|l| l.timestamp += 601);
+        client.apply_budget();
+        assert_eq!(client.budget(), 500 * XLM);
+    }
+
+    #[test]
+    fn ticket_redeems_once_only() {
+        let (env, client, _owner, _agent, merchant) = setup();
+        let hash = BytesN::from_array(&env, &[7u8; 32]);
+        let expiry = env.ledger().timestamp() + 3600;
+        client.issue_ticket(&hash, &merchant, &(2 * XLM), &expiry);
+        client.redeem_ticket(&hash, &merchant, &(2 * XLM));
+        let result = client.try_redeem_ticket(&hash, &merchant, &(2 * XLM));
+        assert_eq!(result, Err(Ok(Error::TicketInvalid)));
+    }
+
+    #[test]
+    fn trojan_digest_mismatch_reverts() {
+        let (env, client, _owner, _agent, merchant) = setup();
+        // Digest committed for 2 XLM; agent tries to spend 4 under it.
+        let mut buf = Bytes::new(&env);
+        buf.append(&merchant.clone().to_xdr(&env));
+        buf.append(&Bytes::from_array(&env, &(2 * XLM).to_be_bytes()));
+        buf.append(&Bytes::from_slice(&env, b"pay"));
+        let digest: BytesN<32> = env.crypto().sha256(&buf).into();
+        let expiry = env.ledger().timestamp() + 3600;
+        client.commit_intent(&digest, &expiry);
+        let result = client.try_pay_with_digest(&merchant, &(4 * XLM), &digest);
+        assert_eq!(result, Err(Ok(Error::CallTreeMismatch)));
+        client.pay_with_digest(&merchant, &(2 * XLM), &digest);
+        let replay = client.try_pay_with_digest(&merchant, &(2 * XLM), &digest);
+        assert_eq!(replay, Err(Ok(Error::CallTreeMismatch)));
+    }
+
+    #[test]
+    fn kill_switch_blocks_agent() {
+        let (_env, client, _owner, _agent, merchant) = setup();
+        client.set_paused(&true);
+        let result = client.try_pay(&merchant, &XLM);
+        assert_eq!(result, Err(Ok(Error::Paused)));
+    }
+}

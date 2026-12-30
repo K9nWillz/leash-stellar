@@ -8,3 +8,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 soroban-sdk = "25"
+
+[dev-dependencies]
+soroban-sdk = { version = "25", features = ["testutils"] }
