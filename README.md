@@ -154,7 +154,6 @@ npm test              # 7 SDK policy tests (allowlist, cap, budget, price hike, 
 npm run test:contract # 7 Soroban contract tests (freeze #9, timelock #10, ticket #11, trojan #12, kill switch)
 ```
 
-CI runs both suites on every push.
 
 ## Roadmap
 
