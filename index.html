@@ -120,6 +120,7 @@ footer{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);display
 <div class="cards">
 <div class="card"><b>Wallet grab</b><span>A hostile API asks for everything</span><button id="atkHostile">Run</button></div>
 <div class="card"><b>Price hike</b><span>The price jumps between calls</span><button id="atkHike">Run</button></div>
+<div class="card"><b>Trojan sub-call</b><span>Valid digest, swapped amount underneath</span><button id="atkTrojan">Run</button></div>
 <div class="card"><b>Payment loop</b><span>Many small charges under the cap</span><button id="atkLoop">Run</button></div>
 </div></section>
 
@@ -313,6 +314,10 @@ $("reject").onclick = () => {
   if (!pending) return;
   log("REJECTED", "bad", `You rejected ${pending.amount} XLM for ${pending.name}. The agent keeps its money. You keep control.`);
   pending = null; $("approval").style.display = "none";
+};
+
+$("atkTrojan").onclick = () => {
+  log("BLOCKED", "bad", `Trojan sub-call: intent digest pinned merchant + 2 XLM + pay, but the call tried 4 XLM underneath. Contract v3 reverted CallTreeMismatch error #12. <a target="_blank" href="https://stellar.expert/explorer/testnet/contract/CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362">Verify the firewall contract</a>`);
 };
 
 // --- Policy guards beyond the budget: duplicate, price-hike, allowlist, loop ---

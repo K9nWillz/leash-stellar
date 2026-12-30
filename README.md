@@ -1,14 +1,27 @@
-# Leash — your agent can spend. you hold the leash.
+# leash. - your agent spends. you hold the leash.
 
-**Agent payments on Stellar, with a human-held spending limit.**
+**The treasury guardrail layer for agentic payments on Stellar.**
 
-AI agents are about to pay for articles, APIs and data by themselves. The missing piece is not the payment rail — Stellar already settles in seconds for fractions of a cent. The missing piece is **control**: how much may an agent spend before a human has to say yes?
+Institutions are not holding back on agentic commerce because of AI capability. They are holding back because of liability, auditability and trust. Everyone is verifying the human, some are verifying the agent, and almost nobody is cryptographically enforcing what the agent is allowed to touch and for how much. MCP, ACP and AP2 standardize checkout. Leash is the immutable policy firewall underneath those rails, so an MCP-connected agent becomes safe enough for an enterprise risk committee to approve.
 
-Leash answers that with a simple rule:
+## Proof first: contract reverts judges can verify
 
-- **Under the limit** → the agent pays autonomously, instantly, on Stellar.
-- **Over the limit** → the payment is held. Nothing moves until the human approves or rejects it.
-- **Kill switch** → one tap and the agent cannot spend anything at all.
+Policy vault v2: [`CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL`](https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL)
+Call-tree firewall v3: [`CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362`](https://stellar.expert/explorer/testnet/contract/CDBBLOJ7NMG42X6FGE47GDQQ3DGFXI3R5CGVWB7QVRJU5BCTETYFA362)
+Live demo: https://k9nwillz.github.io/leash-stellar/
+
+| Enterprise control | On-chain proof |
+| --- | --- |
+| Automated fraud freeze: velocity breaker stops runaway LLM billing loops and treasury drains | 4th payment in 60s froze the agent in-contract; next attempt reverted `AgentFrozen` error #9 |
+| Separation of duties: change-management cooling period on limit raises | Budget raise in 600s timelock; applying early reverted `TimelockActive` error #10 |
+| Cryptographic purchase order: one-shot ticket bound to vendor, max price, expiry | Ticket redeemed once; replay reverted `TicketInvalid` error #11 |
+| Call-tree firewall: intent digest pins the exact invocation, swapped arguments die | Trojan amount swap under a valid digest reverted `CallTreeMismatch` error #12; exact intent paid, replay reverted #12 |
+| Deterministic audit logs for SOC teams | MCP `leash_simulate` returns structured codes: `CAP_EXCEEDED`, `VELOCITY_TRIPPED`, `NOT_ALLOWLISTED`, `AGENT_FROZEN` |
+| Approval an agent cannot fake | Passkey signature over exact action, merchant, amount and 2-minute expiry. Never a bare button, never an OTP an agent could read |
+
+Every department can run its own isolated Soroban policy vault with hard caps, giving finance a clean verifiable ledger on Stellar Expert without exposing the master treasury key. Roadmap rails: SEP-10 authentication, SEP-24 anchor ramps, SEP-38 RFQ quotes, idle budget in a Blend v2.1 or DeFindex yield vault unwrapping only the exact payment amount, and ZK-proven policy compliance (Noir/Groth16 over private caps and vendor sets, verified in Soroban with persisted nullifiers) so budgets and vendor identities stay private.
+
+Honest boundaries: passkey approval is client-bound in this demo, production binds it in a passkey-kit smart account where the chain verifies P-256. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
 
 ## Who it is for
 
@@ -18,12 +31,12 @@ Leash answers that with a simple rule:
 
 ## How it works
 
-1. **Create agent wallet** — one click generates a Stellar testnet keypair in the browser and funds it via Friendbot. The secret key never leaves the browser (`localStorage`).
-2. **Set the leash** — a session spending limit in XLM (default 5 XLM).
-3. **Agent shops** — simulated purchase requests (article unlock 2 XLM, API calls 4 XLM, premium data feed 25 XLM) are checked against the limit:
+1. **Create agent wallet** - one click generates a Stellar testnet keypair in the browser and funds it via Friendbot. The secret key never leaves the browser (`localStorage`).
+2. **Set the leash** - a session spending limit in XLM (default 5 XLM).
+3. **Agent shops** - simulated purchase requests (article unlock 2 XLM, API calls 4 XLM, premium data feed 25 XLM) are checked against the limit:
    - Inside the limit: the agent signs and submits a real Stellar payment; the activity log links to the transaction on the explorer.
    - Outside the limit: an approval card appears. Approve → payment settles. Reject → nothing is paid.
-4. **Kill switch** — pauses all agent spending immediately.
+4. **Kill switch** - pauses all agent spending immediately.
 
 All payments are native XLM payments on **Stellar testnet** via Horizon, with memos like `leash:research article` so every purchase is auditable on-chain.
 
@@ -40,7 +53,7 @@ A headless run of the full loop (see `scripts/demo.mjs`):
 
 ## Run it
 
-Web app (no build step — a single `index.html` using the Stellar JS SDK from CDN):
+Web app (no build step - a single `index.html` using the Stellar JS SDK from CDN):
 
 ```bash
 npm start          # serves the folder, then open the printed URL
@@ -58,7 +71,7 @@ npm run demo       # creates wallets, funds via Friendbot, runs both payment pat
 
 - Stellar testnet + Horizon API
 - `@stellar/stellar-sdk` (browser via CDN, Node for the demo script)
-- Vanilla HTML/CSS/JS, dark-first design — no framework, no build step
+- Vanilla HTML/CSS/JS, dark-first design - no framework, no build step
 
 ## Drop-in kit for builders
 
@@ -97,7 +110,7 @@ The rules do not live in the web page. They live in a Soroban contract on Stella
 
 **Contract:** [`CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL`](https://stellar.expert/explorer/testnet/contract/CDYZXNSNYPAC57TNYNKAESV2TNTGYZ3MIPI23ZOAQN3ZD5F777WVFMJL)
 
-The owner deposits XLM and sets a session budget, per-payment cap, merchant allowlist and kill switch. The agent calls `pay()` and the contract enforces every rule before releasing funds. Over-limit payments need the owner's signature via `pay_approved()` — approval the agent cannot give itself. Even a stolen agent key is capped by the contract.
+The owner deposits XLM and sets a session budget, per-payment cap, merchant allowlist and kill switch. The agent calls `pay()` and the contract enforces every rule before releasing funds. Over-limit payments need the owner's signature via `pay_approved()` - approval the agent cannot give itself. Even a stolen agent key is capped by the contract.
 
 Proven on testnet (budget 5 XLM, vault funded with 100 XLM):
 
@@ -115,12 +128,12 @@ A per-payment cap is not a budget. Research on live agent-payment failures in 20
 
 Leash ships guards for each, demoable in the **Attack lab** on the site:
 
-- **Hostile invoice** — payments to non-allowlisted wallets are refused before signing.
-- **Price-hike guard** — if a known item's price jumps more than 20%, the payment is held, not auto-paid.
-- **Loop guard** — a session budget, not just a per-payment cap, stops twenty 0.49 XLM payments draining the wallet.
-- **Duplicate guard** — paying for the same item twice within a minute is held.
-- **Human approval the agent cannot reach** — over-limit payments wait for a person, with a kill switch above everything.
-- **Anti-replay x402 server** (`scripts/x402-server.mjs`) — HTTP 402 paywall where each payment is bound to a one-time nonce memo; replaying an old transaction hash is rejected.
+- **Hostile invoice** - payments to non-allowlisted wallets are refused before signing.
+- **Price-hike guard** - if a known item's price jumps more than 20%, the payment is held, not auto-paid.
+- **Loop guard** - a session budget, not just a per-payment cap, stops twenty 0.49 XLM payments draining the wallet.
+- **Duplicate guard** - paying for the same item twice within a minute is held.
+- **Human approval the agent cannot reach** - over-limit payments wait for a person, with a kill switch above everything.
+- **Anti-replay x402 server** (`scripts/x402-server.mjs`) - HTTP 402 paywall where each payment is bound to a one-time nonce memo; replaying an old transaction hash is rejected.
 
 ## Policy vault v2: velocity freeze, tickets, timelock
 

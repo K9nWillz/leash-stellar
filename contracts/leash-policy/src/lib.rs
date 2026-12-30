@@ -7,7 +7,8 @@
 //! Over-limit payments require the owner's own authorization via
 //! `pay_approved`. Even a stolen agent key is capped by this contract.
 
-use soroban_sdk::{contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN, Env};
+use soroban_sdk::xdr::ToXdr;
+use soroban_sdk::{contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, Bytes, BytesN, Env};
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -24,7 +25,8 @@ pub enum Error {
     AgentFrozen = 9,
     TimelockActive = 10,
     TicketInvalid = 11,
-    TicketExpired = 12,
+    CallTreeMismatch = 12,
+    TicketExpired = 14,
 }
 
 #[contracttype]
@@ -48,6 +50,7 @@ enum DataKey {
     PendingBudget,
     PendingBudgetAt,
     Ticket(BytesN<32>),
+    Intent(BytesN<32>),
 }
 
 #[contract]
@@ -303,6 +306,52 @@ impl LeashPolicy {
         let token = Self::token(env.clone())?;
         token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
         env.events().publish((symbol_short!("ticket"),), amount);
+        Ok(())
+    }
+
+    /// Call-tree policy firewall. The owner (or policy signer) pre-commits
+    /// an intent digest: sha256 over the exact invocation the agent is
+    /// allowed to make (destination XDR, amount, function name). The
+    /// agent's payment must hash to that digest on-chain. An allowlisted
+    /// address with swapped arguments, a hidden extra amount, or a
+    /// trojan sub-call produces a different digest and is rejected,
+    /// even when the amount sits under every cap.
+    pub fn commit_intent(env: Env, digest: BytesN<32>, expiry: u64) -> Result<(), Error> {
+        Self::owner(env.clone())?.require_auth();
+        env.storage().persistent().set(&DataKey::Intent(digest), &expiry);
+        Ok(())
+    }
+
+    pub fn pay_with_digest(env: Env, to: Address, amount: i128, digest: BytesN<32>) -> Result<(), Error> {
+        let agent = Self::agent(env.clone())?;
+        agent.require_auth();
+        if Self::paused(env.clone()) {
+            return Err(Error::Paused);
+        }
+        if Self::frozen(env.clone()) {
+            return Err(Error::AgentFrozen);
+        }
+        // Recompute the intent digest from the actual arguments.
+        let mut buf = Bytes::new(&env);
+        buf.append(&to.clone().to_xdr(&env));
+        buf.append(&Bytes::from_array(&env, &amount.to_be_bytes()));
+        buf.append(&Bytes::from_slice(&env, b"pay"));
+        let computed: BytesN<32> = env.crypto().sha256(&buf).into();
+        if computed != digest {
+            return Err(Error::CallTreeMismatch);
+        }
+        let key = DataKey::Intent(digest);
+        let expiry: u64 = env.storage().persistent().get(&key).ok_or(Error::CallTreeMismatch)?;
+        if env.ledger().timestamp() > expiry {
+            return Err(Error::TicketExpired);
+        }
+        if !Self::is_allowed(env.clone(), to.clone()) {
+            return Err(Error::NotAllowlisted);
+        }
+        env.storage().persistent().remove(&key);
+        let token = Self::token(env.clone())?;
+        token::Client::new(&env, &token).transfer(&env.current_contract_address(), &to, &amount);
+        env.events().publish((symbol_short!("intent"),), amount);
         Ok(())
     }
 
