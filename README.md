@@ -19,7 +19,7 @@ Live demo: https://k9nwillz.github.io/leash-stellar/
 | Deterministic audit logs for SOC teams | MCP `leash_simulate` returns structured codes: `CAP_EXCEEDED`, `VELOCITY_TRIPPED`, `NOT_ALLOWLISTED`, `AGENT_FROZEN` |
 | Approval an agent cannot fake | Passkey signature over exact action, merchant, amount and 2-minute expiry. Never a bare button, never an OTP an agent could read |
 
-Every department can run its own isolated Soroban policy vault with hard caps, giving finance a clean verifiable ledger on Stellar Expert without exposing the master treasury key. Roadmap rails: SEP-10 authentication, SEP-24 anchor ramps, SEP-38 RFQ quotes, idle budget in a Blend v2.1 or DeFindex yield vault unwrapping only the exact payment amount, and ZK-proven policy compliance (Noir/Groth16 over private caps and vendor sets, verified in Soroban with persisted nullifiers) so budgets and vendor identities stay private.
+Every department can run its own isolated Soroban policy vault with hard caps, giving finance a clean verifiable ledger on Stellar Expert without exposing the master treasury key. Roadmap rails: SEP-10 authentication, SEP-24 anchor ramps, SEP-38 RFQ quotes, idle budget in a Blend v2.1 or DeFindex yield vault unwrapping only the exact payment amount, and ZK-proven policy compliance so budgets and vendor identities stay private (full circuit design in `docs/zk-policy-design.md`).
 
 Honest boundaries: passkey approval is client-bound in this demo, production binds it in a passkey-kit smart account where the chain verifies P-256. Yield and ZK are roadmap, not shipped. Everything else above is deployed and proven on testnet.
 
