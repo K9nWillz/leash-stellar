@@ -1,36 +1,17 @@
-name: CI
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
+name: tests
+on: [push, pull_request]
 jobs:
-  javascript-tests:
-    name: JavaScript tests
+  sdk:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install dependencies
-        run: npm install
-      - name: Run SDK tests
-        run: npm test
-
-  contract-tests:
-    name: Soroban contract tests
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npm test
+  contract:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up stable Rust
-        uses: dtolnay/rust-toolchain@stable
-      - name: Run contract tests
-        run: cargo test --manifest-path contracts/Cargo.toml
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cd contracts && cargo test
