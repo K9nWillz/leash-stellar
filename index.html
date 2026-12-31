@@ -290,6 +290,36 @@ function derToRaw(der) {
   return new Uint8Array([...r, ...s]);
 }
 
+
+// Minimal CBOR decoder, enough to read a WebAuthn attestation object.
+function cborDecode(bytes, offset = 0) {
+  const first = bytes[offset]; const major = first >> 5; let info = first & 31; offset++;
+  let len;
+  if (info < 24) len = info;
+  else if (info === 24) { len = bytes[offset]; offset++; }
+  else if (info === 25) { len = (bytes[offset] << 8) | bytes[offset + 1]; offset += 2; }
+  else if (info === 26) { len = bytes[offset] * 2 ** 24 + (bytes[offset+1] << 16) + (bytes[offset+2] << 8) + bytes[offset+3]; offset += 4; }
+  else throw new Error("unsupported CBOR length");
+  if (major === 0) return [len, offset];
+  if (major === 1) return [-1 - len, offset];
+  if (major === 2) return [bytes.slice(offset, offset + len), offset + len];
+  if (major === 3) return [new TextDecoder().decode(bytes.slice(offset, offset + len)), offset + len];
+  if (major === 4) { const arr = []; for (let i = 0; i < len; i++) { const [v, o] = cborDecode(bytes, offset); arr.push(v); offset = o; } return [arr, offset]; }
+  if (major === 5) { const map = new Map(); for (let i = 0; i < len; i++) { const [k, o1] = cborDecode(bytes, offset); const [v, o2] = cborDecode(bytes, o1); map.set(k, v); offset = o2; } return [map, offset]; }
+  throw new Error("unsupported CBOR type");
+}
+// Some Android browsers return null from getPublicKey(). The same key sits
+// inside the attestation object, so read it from there as a fallback.
+function publicKeyFromAttestation(attestationObject) {
+  const [att] = cborDecode(new Uint8Array(attestationObject));
+  const authData = att.get("authData");
+  const credIdLen = (authData[53] << 8) | authData[54];
+  const [cose] = cborDecode(authData, 55 + credIdLen);
+  const x = cose.get(-2), y = cose.get(-3);
+  if (!x || !y) throw new Error("passkey public key not found in attestation");
+  return new Uint8Array([4, ...x, ...y]);
+}
+
 async function passkeyApprove(amount, name) {
   const payload = JSON.stringify({ action: "pay", merchant: MERCHANT, amount, item: name, expiry: Date.now() + 120000 });
   const challenge = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
@@ -304,9 +334,12 @@ async function passkeyApprove(amount, name) {
       timeout: 60000,
     }});
     credId = b64(cred.rawId);
+    let pub;
+    const spkiBuf = cred.response.getPublicKey ? cred.response.getPublicKey() : null;
+    if (spkiBuf) pub = new Uint8Array(spkiBuf).slice(-65);
+    else pub = publicKeyFromAttestation(cred.response.attestationObject);
     localStorage.setItem("leashPasskey", credId);
-    const spki = new Uint8Array(cred.response.getPublicKey());
-    localStorage.setItem("leashPasskeyPub", b64(spki.slice(-65)));
+    localStorage.setItem("leashPasskeyPub", b64(pub));
   }
   const assertion = await navigator.credentials.get({ publicKey: {
     challenge, allowCredentials: [{ type: "public-key", id: unb64(credId) }],
@@ -357,7 +390,7 @@ $("approve").onclick = async () => {
     if (!verified) throw new Error("on-chain verifier rejected the assertion");
     log("VERIFIED", "ok", `Soroban verifier contract checked your passkey assertion on-chain: challenge bound to this approval, P-256 signature valid. <a target="_blank" href="https://stellar.expert/explorer/testnet/contract/${PASSKEY_VERIFIER}">View verifier</a>`);
   } catch (e) {
-    log("HELD", "held", `Passkey approval not completed (${e.name || e.message}). Nothing was paid. The agent cannot approve its own request.`);
+    log("HELD", "held", `Passkey approval not completed (${e.name}: ${e.message}). Nothing was paid. The agent cannot approve its own request.`);
     return;
   }
   pending = null;
